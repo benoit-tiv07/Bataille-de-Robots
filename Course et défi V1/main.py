@@ -33,12 +33,14 @@ MESSAGE_OBJECTIF = ("Guide le robot jusqu'au trésor : écris ton programme, "
 # --- Palette (la même que sur la fiche élève) -------------------------------
 ENCRE = "#1F2147"          # texte principal, bleu nuit
 ENCRE_DOUCE = "#5C5F80"
-FOND = "#F5F0E6"           # fond crème de la fenêtre
+FOND = "#EEF1F6"           # fond gris bleuté très clair
 CARTE = "#FFFFFF"
-BORD = "#E4DACA"
+BORD = "#D9DEE8"
 NUIT = "#23254F"           # bandeau du titre
 NUIT_2 = "#33366E"
 JAUNE = "#FFC93C"
+BLEU_GRIS = "#B7BAE0"      # petits textes du bandeau
+GRIS_CLAIR = "#E9EDF3"     # surlignage de la ligne en cours
 
 # Les 4 gestes du robot : une couleur chacun (icône / texte lisible sur blanc)
 AVANCER, AVANCER_TXT, AVANCER_FOND = "#2F6FE4", "#1D5BD0", "#E8F0FF"
@@ -51,11 +53,11 @@ BLEU, BLEU_FONCE = "#2F6FE4", "#1F56BE"
 AMBRE, AMBRE_FONCE = "#F59E0B", "#D98806"
 ROUGE = "#D93636"
 
-COULEUR_MUR, MUR_HAUT, MUR_BAS = "#3A3E7B", "#5359A6", "#2A2D5E"
-SOL_1, SOL_2, SOL_OMBRE = "#FFF8EB", "#FAEFDC", "#EADBC0"
+COULEUR_MUR, MUR_HAUT, MUR_BAS = "#4A5089", "#6A71B3", "#363B70"
+SOL_1, SOL_2, SOL_OMBRE = "#FFFFFF", "#F1F4F9", "#DCE2EC"
 COULEUR_ROBOT, ROBOT_BORD, ROBOT_CLAIR = "#14A3A0", "#0B7471", "#8FE3DC"
 COULEUR_TRESOR, TRESOR_BORD, TRESOR_CLAIR, TRESOR_OMBRE = "#FFC93C", "#C98A00", "#FFE895", "#F2A900"
-COULEUR_TRACE = "#A8C6FA"
+COULEUR_TRACE = "#9AA9C7"
 CONFETTIS = [JAUNE, AVANCER, GAUCHE, DROITE, BOUCLE, COULEUR_ROBOT, "#22C55E"]
 
 # Coloration du code (élève et fichiers des classes)
@@ -165,38 +167,46 @@ def icone(c, nom, x, y, s, couleur):
             c.create_line(x - h * 0.3, y + h * k, x + h * 0.3, y + h * k, fill=couleur, width=ep * 0.5)
 
 
-def dessiner_robot(c, cx, cy, t, angle, tags, contour=ROBOT_BORD, ep=2, joie=False):
-    """Le robot vu de dessus : corps arrondi, yeux et « nez » tournés vers sa direction."""
-    m = t * 0.31
-    c.create_oval(cx - m * 1.05, cy + m * 0.55, cx + m * 1.05, cy + m * 1.25, fill=SOL_OMBRE,
-                  outline="", tags=tags)
-    rect_arrondi(c, cx - m, cy - m, cx + m, cy + m, m * 0.45, fill=COULEUR_ROBOT,
-                 outline=contour, width=ep, tags=tags)
-    rect_arrondi(c, cx - m * 0.72, cy - m * 0.78, cx + m * 0.72, cy - m * 0.42, m * 0.18,
-                 fill=ROBOT_CLAIR, outline="", tags=tags)           # reflet
-    if angle is None:
-        return
-    a = math.radians(angle)
+def dessiner_robot(c, cx, cy, t, angle, tags, contour=ROBOT_BORD, ep=2, joie=False, ombre=SOL_OMBRE):
+    """Un petit robot de ménage (aspirateur-robot) vu de dessus.
+    Le pare-chocs bleu nuit et les yeux sont à l'AVANT : ils montrent où il va."""
+    R = t * 0.39
+    a = math.radians(angle or 0)
     dx, dy = math.cos(a), -math.sin(a)          # direction regardée (l'axe y descend)
     px, py = -dy, dx                             # perpendiculaire
-    # le « nez » : une flèche bien visible devant le robot
-    pointe = (cx + dx * t * 0.5, cy + dy * t * 0.5)
-    base = cx + dx * t * 0.33, cy + dy * t * 0.33
-    c.create_polygon(pointe[0], pointe[1], base[0] + px * t * 0.15, base[1] + py * t * 0.15,
-                     base[0] - px * t * 0.15, base[1] - py * t * 0.15,
-                     fill=ENCRE, outline=ENCRE, width=1, tags=tags)
-    for s in (-1, 1):                            # les deux yeux
-        ox = cx + dx * m * 0.35 + px * s * m * 0.45
-        oy = cy + dy * m * 0.35 + py * s * m * 0.45
-        r = m * 0.27
+    c.create_oval(cx - R * 0.98, cy - R * 0.78, cx + R * 0.98, cy + R * 1.14, fill=ombre,
+                  outline="", tags=tags)                                 # ombre
+    if angle is not None:                        # deux petites brosses qui dépassent à l'avant
+        for s in (-1, 1):
+            bx, by = cx + dx * R * 0.62 + px * s * R * 0.72, cy + dy * R * 0.62 + py * s * R * 0.72
+            for k in range(3):
+                b = a + k * 2.09 + s * 0.4
+                c.create_line(bx, by, bx + math.cos(b) * R * 0.36, by - math.sin(b) * R * 0.36,
+                              fill="#8A93A6", width=max(1, t / 28), capstyle="round", tags=tags)
+    c.create_oval(cx - R, cy - R, cx + R, cy + R, fill=COULEUR_ROBOT, outline=contour, width=ep, tags=tags)
+    lx, ly = cx - dx * R * 0.14, cy - dy * R * 0.14                       # le couvercle
+    r = R * 0.6
+    c.create_oval(lx - r, ly - r, lx + r, ly + r, fill="#3FC1BC", outline="", tags=tags)
+    rb = R * 0.15                                                          # le bouton
+    c.create_oval(lx - rb, ly - rb, lx + rb, ly + rb, fill=JAUNE if joie else "white",
+                  outline=ROBOT_BORD, width=max(1, t / 40), tags=tags)
+    if angle is None:
+        return
+    e = max(2, t * 0.09)                                                   # le pare-chocs avant
+    c.create_arc(cx - R + e / 2, cy - R + e / 2, cx + R - e / 2, cy + R - e / 2, start=angle - 62,
+                 extent=124, style="arc", outline="#2A2D5E", width=e, tags=tags)
+    for s in (-1, 1):                                                      # les yeux (capteurs)
+        ox, oy = cx + dx * R * 0.42 + px * s * R * 0.3, cy + dy * R * 0.42 + py * s * R * 0.3
+        r = R * 0.19
+        c.create_oval(ox - r, oy - r, ox + r, oy + r, fill="white", outline="", tags=tags)
         if joie:
-            c.create_oval(ox - r, oy - r, ox + r, oy + r, fill="white", outline="", tags=tags)
-            c.create_line(ox - r * 0.55, oy + r * 0.3, ox, oy - r * 0.35, ox + r * 0.55, oy + r * 0.3,
-                          fill=ENCRE, width=max(2, t / 20), capstyle="round", joinstyle="round", tags=tags)
+            c.create_line(ox - px * r * 0.6 - dx * r * 0.2, oy - py * r * 0.6 - dy * r * 0.2,
+                          ox + dx * r * 0.4, oy + dy * r * 0.4,
+                          ox + px * r * 0.6 - dx * r * 0.2, oy + py * r * 0.6 - dy * r * 0.2,
+                          fill=ENCRE, width=max(1.5, t / 30), capstyle="round", joinstyle="round", tags=tags)
         else:
-            c.create_oval(ox - r, oy - r, ox + r, oy + r, fill="white", outline="", tags=tags)
-            rp = r * 0.55
-            qx, qy = ox + dx * r * 0.35, oy + dy * r * 0.35
+            rp = r * 0.58
+            qx, qy = ox + dx * r * 0.3, oy + dy * r * 0.3
             c.create_oval(qx - rp, qy - rp, qx + rp, qy + rp, fill=ENCRE, outline="", tags=tags)
 
 
@@ -376,7 +386,7 @@ class CurseurVitesse(tk.Canvas):
         y = int(self["height"]) / 2
         ep = 8 * self.e
         x = x0 + (x1 - x0) * self._p()
-        self.create_line(x0, y, x1, y, width=ep, capstyle="round", fill="#ECE3D3")
+        self.create_line(x0, y, x1, y, width=ep, capstyle="round", fill="#E2E7EF")
         self.create_line(x0, y, x, y, width=ep, capstyle="round", fill=AVANCER)
         r = 10 * self.e
         if self._focus:
@@ -393,9 +403,11 @@ class Application(tk.Tk):
         self.title("Course et défi — pilote le robot !")
         self.configure(bg=FOND)
         self.e = self.winfo_fpixels("1i") / 96          # 1.0 à 100 %, 1.75 à 175 %...
-        # petit écran (1366 x 768...) : tout est un peu plus serré
-        self.compact = (self.winfo_screenheight() / self.e < 840 or self.winfo_screenwidth() / self.e < 1440
-                        or os.environ.get("ROBOT_COMPACT") == "1")
+        # petit écran (1366 x 768...) : tout est un peu plus serré (recalculé dans _dimensions)
+        sw, sh = self.winfo_screenwidth() / self.e, self.winfo_screenheight() / self.e
+        if os.environ.get("ROBOT_ECRAN"):
+            sw, sh = (int(v) for v in os.environ["ROBOT_ECRAN"].split("x"))
+        self.compact = sh < 840 or sw < 1440 or os.environ.get("ROBOT_COMPACT") == "1"
 
         self.f_titre = choisir_police(self, "Bahnschrift SemiBold", "Segoe UI Semibold", "Segoe UI", "Arial")
         self.f_texte = choisir_police(self, "Segoe UI Variable Text", "Segoe UI", "Helvetica", "Arial")
@@ -452,10 +464,10 @@ class Application(tk.Tk):
                      [("Vertical.Scrollbar.trough",
                        {"sticky": "ns", "children": [("Vertical.Scrollbar.thumb",
                                                       {"expand": "1", "sticky": "nswe"})]})])
-        style.configure("Fin.Vertical.TScrollbar", troughcolor="#FBF7F0", background="#D9CEBA",
-                        bordercolor="#FBF7F0", lightcolor="#D9CEBA", darkcolor="#D9CEBA",
+        style.configure("Fin.Vertical.TScrollbar", troughcolor="#F3F5F9", background="#C9D0DC",
+                        bordercolor="#F3F5F9", lightcolor="#C9D0DC", darkcolor="#C9D0DC",
                         arrowsize=self.px(10), gripcount=0)
-        style.map("Fin.Vertical.TScrollbar", background=[("active", "#BFB29A")])
+        style.map("Fin.Vertical.TScrollbar", background=[("active", "#AEB7C6")])
 
     def _carte(self, parent, **grille):
         cadre = tk.Frame(parent, bg=CARTE, highlightthickness=1, highlightbackground=BORD,
@@ -463,41 +475,46 @@ class Application(tk.Tk):
         cadre.grid(**grille)
         return cadre
 
-    def _pastille(self, parent, numero):
-        """Le petit numéro rond des étapes « 1 » et « 2 »."""
-        d = self.px(26)
-        c = tk.Canvas(parent, width=d, height=d, bg=CARTE, highlightthickness=0)
-        c.create_oval(1, 1, d - 1, d - 1, fill=NUIT, outline="")
-        c.create_text(d / 2, d / 2, text=str(numero), fill=JAUNE, font=(self.f_titre, 11))
-        return c
+    def _dimensions(self):
+        """Taille des cases du plateau et nombre de lignes de code : environ 50 / 50 de la hauteur."""
+        sw, sh = self.winfo_screenwidth() / self.e, self.winfo_screenheight() / self.e
+        if os.environ.get("ROBOT_ECRAN"):                     # pour tester : ROBOT_ECRAN=1366x768
+            sw, sh = (int(v) for v in os.environ["ROBOT_ECRAN"].split("x"))
+        self.compact = sh < 840 or sw < 1440 or os.environ.get("ROBOT_COMPACT") == "1"
+        n = self.niveau
+        dispo = sh - 82 - (60 if self.compact else 76) - 44   # barre des tâches, titre, marges
+        moitie = dispo / 2
+        t = int((moitie - 34) / n.hauteur)
+        t = max(22, min(t, LARGEUR_PLATEAU // n.largeur, HAUTEUR_PLATEAU // n.hauteur))
+        self._ecran = (sw, sh)
+        return t, 24          # le nombre de lignes est ajusté à la hauteur de l'écran dans _centrer
 
     def _construire(self):
         P = self.px
         self.var_vitesse = tk.IntVar(value=VITESSE_MS)
         self.var_message = tk.StringVar()
-        t = LARGEUR_PLATEAU // self.niveau.largeur
-        t = min(t, HAUTEUR_PLATEAU // self.niveau.hauteur)
-        t = min(t, 48 if self.compact else 52)
+        t, lignes_code = self._dimensions()
         self.t = P(t)
 
         # ---------------- bandeau du haut ----------------
         haut = tk.Frame(self, bg=NUIT)
-        haut.grid(row=0, column=0, columnspan=2, sticky="ew")
-        logo = tk.Canvas(haut, width=P(54), height=P(54), bg=NUIT, highlightthickness=0)
-        logo.grid(row=0, column=0, rowspan=2, padx=(P(18), P(10)), pady=P(10))
-        dessiner_robot(logo, P(27), P(25), P(62), 0, "logo", contour=COULEUR_ROBOT, ep=0)
-        tk.Label(haut, text="ATELIER PYTHON  ·  COURSE ET DÉFI", bg=NUIT, fg=JAUNE,
-                 font=(self.f_titre, 9)).grid(row=0, column=1, sticky="sw", pady=(P(10), 0))
+        haut.grid(row=0, column=0, sticky="ew")
+        d = 46 if self.compact else 54
+        logo = tk.Canvas(haut, width=P(d), height=P(d), bg=NUIT, highlightthickness=0)
+        logo.grid(row=0, column=0, rowspan=2, padx=(P(18), P(10)), pady=P(8))
+        dessiner_robot(logo, P(d / 2), P(d / 2), P(d * 0.98), 90, "logo", contour=ROBOT_BORD,
+                       ep=P(1), ombre=NUIT)
+        tk.Label(haut, text="ATELIER PYTHON  ·  COURSE ET DÉFI", bg=NUIT, fg=BLEU_GRIS,
+                 font=(self.f_titre, 9)).grid(row=0, column=1, sticky="sw", pady=(P(8), 0))
         tk.Label(haut, text="Pilote le robot !", bg=NUIT, fg="white",
-                 font=(self.f_titre, 21)).grid(row=1, column=1, sticky="nw", pady=(0, P(8)))
-
+                 font=(self.f_titre, 18 if self.compact else 21)).grid(row=1, column=1, sticky="nw",
+                                                                       pady=(0, P(6)))
         mission = tk.Frame(haut, bg=NUIT_2)
-        mission.grid(row=0, column=2, rowspan=2, sticky="nsew", padx=(P(28), P(16)), pady=P(10))
+        mission.grid(row=0, column=2, rowspan=2, sticky="nsew", padx=(P(28), P(16)), pady=P(8))
         haut.columnconfigure(2, weight=1)
-        tk.Frame(mission, bg=JAUNE, width=P(5)).pack(side="left", fill="y")
         interieur = tk.Frame(mission, bg=NUIT_2)
-        interieur.pack(side="left", fill="both", expand=True, padx=P(14), pady=P(6))
-        tk.Label(interieur, text=f"MISSION  ·  {self.niveau.nom.upper()}", bg=NUIT_2, fg=JAUNE,
+        interieur.pack(side="left", fill="both", expand=True, padx=P(14), pady=P(5))
+        tk.Label(interieur, text=f"MISSION  ·  {self.niveau.nom.upper()}", bg=NUIT_2, fg=BLEU_GRIS,
                  font=(self.f_titre, 9)).pack(anchor="w")
         self.label_consigne = tk.Label(interieur, text=self.niveau.consigne, bg=NUIT_2, fg="white",
                                        font=(self.f_texte, 12), justify="left", anchor="w")
@@ -506,58 +523,78 @@ class Application(tk.Tk):
                        lambda e: self.label_consigne.configure(wraplength=max(100, e.width - 4)))
 
         corps = tk.Frame(self, bg=FOND)
-        corps.grid(row=1, column=0, sticky="nsew", padx=P(14), pady=P(12))
+        corps.grid(row=1, column=0, sticky="nsew", padx=P(14), pady=P(10))
         self.columnconfigure(0, weight=1)
         self.rowconfigure(1, weight=1)
+        corps.columnconfigure(0, weight=1)
 
-        # ---------------- colonne de gauche : le plateau ----------------
-        gauche = self._carte(corps, row=0, column=0, sticky="nsew", padx=(0, P(12)))
-        tete = tk.Frame(gauche, bg=CARTE)
-        tete.pack(fill="x", padx=P(16), pady=(P(10), 0))
-        tk.Label(tete, text=self.niveau.nom, bg=CARTE, fg=ENCRE,
-                 font=(self.f_titre, 14)).pack(side="left")
-        self._legende(tete).pack(side="right")
-
+        # ---------------- en haut : l'exécution ----------------
+        jeu = self._carte(corps, row=0, column=0, sticky="nsew")
         n = self.niveau
-        self.marge = P(22)
-        lc = self.marge + n.largeur * self.t + P(12)
-        hc = self.marge + n.hauteur * self.t + P(14)
-        self.canvas = tk.Canvas(gauche, width=lc, height=hc, bg=CARTE, highlightthickness=0)
-        self.canvas.pack(padx=P(12), pady=(P(2), 0))
+        self.marge = P(20)
+        lc = self.marge + n.largeur * self.t + P(10)
+        hc = self.marge + n.hauteur * self.t + P(12)
+        self.canvas = tk.Canvas(jeu, width=lc, height=hc, bg=CARTE, highlightthickness=0)
+        self.canvas.grid(row=0, column=0, rowspan=2, padx=(P(12), P(6)), pady=P(8), sticky="n")
 
-        self._bandeau(gauche).pack(fill="x", padx=P(16), pady=(P(4), P(10)))
+        commandes = tk.Frame(jeu, bg=CARTE)
+        commandes.grid(row=0, column=1, sticky="new", padx=P(12), pady=(P(14), 0))
+        jeu.columnconfigure(1, weight=1)
+        boutons = tk.Frame(commandes, bg=CARTE)
+        boutons.pack(fill="x")
+        self.bouton_lecture = Bouton(boutons, "Lecture", self.basculer_lecture, icone="lecture",
+                                     fond=VERT, survol=VERT_FONCE, police=(self.f_titre, 14),
+                                     hauteur=48, largeur=170, aide="F5", echelle=self.e)
+        self.bouton_lecture.pack(side="left")
+        Bouton(boutons, "Étape", self.etape, icone="etape", fond=BLEU, survol=BLEU_FONCE,
+               police=(self.f_titre, 13), hauteur=48, aide="F6",
+               echelle=self.e).pack(side="left", padx=P(10))
+        Bouton(boutons, "Remettre au départ", self.remettre_au_depart, icone="depart", fond=CARTE,
+               survol="#E8ECF3", couleur_texte=ENCRE, couleur_icone=ENCRE, police=(self.f_gras, 11),
+               hauteur=48, bordure="#C9D0DC", echelle=self.e).pack(side="left")
+        vitesse = tk.Frame(commandes, bg=CARTE)
+        vitesse.pack(anchor="w", pady=(P(8), P(10)))
+        tk.Label(vitesse, text="Vitesse :  lent", bg=CARTE, fg=ENCRE_DOUCE,
+                 font=(self.f_texte, 10)).pack(side="left")
+        CurseurVitesse(vitesse, self.var_vitesse, 190, self.e).pack(side="left", padx=P(6))
+        tk.Label(vitesse, text="rapide", bg=CARTE, fg=ENCRE_DOUCE,
+                 font=(self.f_texte, 10)).pack(side="left")
+        self._bandeau(commandes).pack(fill="x")
 
-        # ---------------- colonne de droite : programme + lecture ----------------
-        droite = tk.Frame(corps, bg=FOND)
-        droite.grid(row=0, column=1, sticky="nsew")
-        corps.columnconfigure(1, weight=1)
-        corps.rowconfigure(0, weight=1)
+        self._aide_rotation(jeu).grid(row=0, column=2, sticky="n", padx=(P(4), P(16)), pady=(P(12), 0))
 
-        prog = self._carte(droite, row=0, column=0, sticky="nsew")
-        droite.rowconfigure(0, weight=1)
-        droite.columnconfigure(0, weight=1)
+        # ---------------- en dessous : le code, sur toute la largeur ----------------
+        prog = self._carte(corps, row=1, column=0, sticky="nsew", pady=(P(10), 0))
+        corps.rowconfigure(1, weight=1)
         tete = tk.Frame(prog, bg=CARTE)
-        tete.pack(fill="x", padx=P(14), pady=P(8))
-        self._pastille(tete, 1).pack(side="left")
-        tk.Label(tete, text="Écris ton programme", bg=CARTE, fg=ENCRE,
-                 font=(self.f_titre, 14)).pack(side="left", padx=(P(8), P(6)))
+        tete.pack(fill="x", padx=P(14), pady=P(6))
+        tk.Label(tete, text="Ton programme", bg=CARTE, fg=ENCRE,
+                 font=(self.f_titre, 14)).pack(side="left", padx=(0, P(6)))
         tk.Label(tete, text="(en Python)", bg=CARTE, fg=ENCRE_DOUCE,
                  font=(self.f_texte, 10)).pack(side="left", pady=(P(3), 0))
         Bouton(tete, "Remettre le code de départ", self.code_de_depart, icone="annuler",
-               fond=CARTE, survol="#F3EEE4", couleur_texte=ENCRE_DOUCE, police=(self.f_texte, 10),
+               fond=CARTE, survol="#E8ECF3", couleur_texte=ENCRE_DOUCE, police=(self.f_texte, 10),
                hauteur=32, bordure=BORD, echelle=self.e).pack(side="right")
+        for nom in ("monde.py", "geometry.py", "robot.py"):
+            Bouton(tete, nom, lambda n=nom: self.voir_fichier(n), icone="fichier", fond=CARTE,
+                   survol="#E2E7EF", couleur_texte=ENCRE, couleur_icone=ENCRE_DOUCE,
+                   police=(self.police_code.actual("family"), 10), hauteur=30, bordure="#C9D0DC",
+                   echelle=self.e).pack(side="right", padx=P(3))
+        tk.Label(tete, text="Voir le code des classes :", bg=CARTE, fg=ENCRE_DOUCE,
+                 font=(self.f_texte, 10)).pack(side="right", padx=(P(6), P(4)))
 
-        cadre = tk.Frame(prog, bg="#FFFDF8", highlightthickness=0)
-        cadre.pack(fill="both", expand=True, padx=0, pady=0)
+        cadre = tk.Frame(prog, bg="#FFFFFF", highlightthickness=0)
+        cadre.pack(fill="both", expand=True)
+        tk.Frame(cadre, bg=BORD, height=1).pack(side="top", fill="x")
         options = dict(font=self.police_code, borderwidth=0, highlightthickness=0,
-                       spacing1=P(1), spacing3=P(1), pady=P(8))
-        self.numeros = tk.Text(cadre, width=4, state="disabled", takefocus=0, background="#F6F1E7",
-                               foreground="#7A705D", cursor="arrow", padx=P(4), **options)
+                       spacing1=P(1), spacing3=P(1), pady=P(6))
+        self.numeros = tk.Text(cadre, width=4, height=1, state="disabled", takefocus=0, background="#F3F5F9",
+                               foreground="#687083", cursor="arrow", padx=P(4), **options)
         self.barre = ttk.Scrollbar(cadre, orient="vertical", command=self._defiler,
                                    style="Fin.Vertical.TScrollbar")
-        self.texte_prog = tk.Text(cadre, height=12 if self.compact else 15, width=66, wrap="none",
+        self.texte_prog = tk.Text(cadre, height=lignes_code, width=66, wrap="none",
                                   undo=True, maxundo=-1, yscrollcommand=self._defilement,
-                                  background="#FFFDF8", foreground=ENCRE, insertbackground=AVANCER,
+                                  background="#FFFFFF", foreground=ENCRE, insertbackground=AVANCER,
                                   insertwidth=P(3), insertofftime=450, insertontime=650,
                                   selectbackground="#CFE0FF", selectforeground=ENCRE,
                                   inactiveselectbackground="#E3ECFF", padx=P(12), **options)
@@ -565,12 +602,12 @@ class Application(tk.Tk):
         self.texte_prog.pack(side="left", fill="both", expand=True)
         self.barre.pack(side="left", fill="y")
         self.numeros.tag_configure("droite", justify="right")
-        self.numeros.tag_configure("num_courante", background=JAUNE, foreground=ENCRE,
+        self.numeros.tag_configure("num_courante", background="#D5DBE5", foreground=ENCRE,
                                    font=self.police_code_gras)
         self.numeros.tag_configure("num_erreur", background=ROUGE, foreground="white",
                                    font=self.police_code_gras)
         tp = self.texte_prog
-        tp.tag_configure("courante", background="#FFF1BF")
+        tp.tag_configure("courante", background=GRIS_CLAIR)
         tp.tag_configure("erreur", background="#FFE0DC")
         tp.tag_configure("commentaire", foreground="#5E7A66", font=self.police_code_ital)
         tp.tag_configure("chaine", foreground="#0E7C79")
@@ -591,78 +628,51 @@ class Application(tk.Tk):
         tp.bind("<Tab>", self._tabulation)
         tp.bind("<Return>", self._retour_ligne)
 
-        # --- lecture
-        lecture = self._carte(droite, row=1, column=0, sticky="ew", pady=(P(12), 0))
-        tete = tk.Frame(lecture, bg=CARTE)
-        tete.pack(fill="x", padx=P(14), pady=(P(10), P(6)))
-        self._pastille(tete, 2).pack(side="left")
-        tk.Label(tete, text="Lance la lecture", bg=CARTE, fg=ENCRE,
-                 font=(self.f_titre, 14)).pack(side="left", padx=P(8))
-        vitesse = tk.Frame(tete, bg=CARTE)
-        vitesse.pack(side="right")
-        tk.Label(vitesse, text="Vitesse :  lent", bg=CARTE, fg=ENCRE_DOUCE,
-                 font=(self.f_texte, 10)).pack(side="left")
-        CurseurVitesse(vitesse, self.var_vitesse, 150 if self.compact else 190, self.e).pack(side="left", padx=P(6))
-        tk.Label(vitesse, text="rapide", bg=CARTE, fg=ENCRE_DOUCE,
-                 font=(self.f_texte, 10)).pack(side="left")
-
-        boutons = tk.Frame(lecture, bg=CARTE)
-        boutons.pack(fill="x", padx=P(14), pady=(0, P(12)))
-        self.bouton_lecture = Bouton(boutons, "Lecture", self.basculer_lecture, icone="lecture",
-                                     fond=VERT, survol=VERT_FONCE, police=(self.f_titre, 14),
-                                     hauteur=48, largeur=200, aide="F5", echelle=self.e)
-        self.bouton_lecture.pack(side="left")
-        Bouton(boutons, "Étape", self.etape, icone="etape", fond=BLEU, survol=BLEU_FONCE,
-               police=(self.f_titre, 13), hauteur=48, aide="F6",
-               echelle=self.e).pack(side="left", padx=P(10))
-        Bouton(boutons, "Remettre au départ", self.remettre_au_depart, icone="depart", fond=CARTE,
-               survol="#F3EEE4", couleur_texte=ENCRE, couleur_icone=ENCRE, police=(self.f_gras, 11),
-               hauteur=48, bordure="#CFC3AE", echelle=self.e).pack(side="left")
-
-        # --- fichiers des classes
-        fichiers = tk.Frame(droite, bg=FOND)
-        fichiers.grid(row=2, column=0, sticky="ew", pady=(P(10), 0))
-        tk.Label(fichiers, text="Voir le code des classes :", bg=FOND, fg=ENCRE_DOUCE,
-                 font=(self.f_texte, 10)).pack(side="left", padx=(P(2), P(6)))
-        for nom in ("robot.py", "geometry.py", "monde.py"):
-            Bouton(fichiers, nom, lambda n=nom: self.voir_fichier(n), icone="fichier", fond=FOND,
-                   survol="#EAE2D3", couleur_texte=ENCRE, couleur_icone=ENCRE_DOUCE,
-                   police=(self.police_code.actual("family"), 10), hauteur=30, bordure="#D6CAB4",
-                   fond_parent=FOND, echelle=self.e).pack(side="left", padx=P(3))
-
         self._dessiner_decor()
 
-    def _legende(self, parent):
-        """Petite légende (départ, trésor, mur) et boussole, à côté du titre du plateau."""
+    def _aide_rotation(self, parent):
+        """À côté du plateau : comment tourner (flèches courbes), puis la légende."""
         P = self.px
-        f = (self.f_texte, 9)
-        c = tk.Canvas(parent, width=P(300), height=P(46), bg=CARTE, highlightthickness=0)
-        y = P(23)
-        x = P(4)
-        s = P(14)
-        rect_arrondi(c, x, y - s / 2, x + s, y + s / 2, P(3), fill="#D8F3E7", outline="#3BAA7C",
-                     dash=(2, 2))
+        cadre = tk.Frame(parent, bg=CARTE)
+        tk.Label(cadre, text="Pour faire tourner le robot :", bg=CARTE, fg=ENCRE,
+                 font=(self.f_titre, 12)).pack(anchor="w", pady=(0, P(4)))
+        for sens, nom, code, coul, txt, fond in (
+                (1, "sens trigo (à gauche)", "robot.tourner_sens_trigo()", GAUCHE, GAUCHE_TXT, GAUCHE_FOND),
+                (-1, "sens anti-trigo (à droite)", "robot.tourner_sens_anti_trigo()", DROITE, DROITE_TXT,
+                 DROITE_FOND)):
+            ligne = tk.Frame(cadre, bg=fond, highlightthickness=1, highlightbackground=melanger(fond, coul, 0.35))
+            ligne.pack(fill="x", pady=P(3))
+            d = P(52)
+            c = tk.Canvas(ligne, width=d, height=d, bg=fond, highlightthickness=0)
+            c.pack(side="left", padx=(P(6), P(8)), pady=P(4))
+            dessiner_robot(c, d / 2, d / 2, d * 0.62, 90, "r", ep=1, ombre=fond)
+            ep = max(3, d / 13)
+            if sens > 0:
+                _fleche_arc(c, d / 2, d / 2, d * 0.4, -30, 250, coul, ep)
+            else:
+                _fleche_arc(c, d / 2, d / 2, d * 0.4, 210, -250, coul, ep)
+            textes = tk.Frame(ligne, bg=fond)
+            textes.pack(side="left", padx=(0, P(10)))
+            tk.Label(textes, text=("↺ " if sens > 0 else "↻ ") + nom, bg=fond, fg=txt,
+                     font=(self.f_gras, 12)).pack(anchor="w")
+            tk.Label(textes, text="→ " + code, bg=fond, fg=txt,
+                     font=(self.police_code.actual("family"), 11, "bold")).pack(anchor="w")
+        cadre_leg = tk.Frame(cadre, bg=CARTE)
+        cadre_leg.pack(anchor="w", pady=(P(8), 0))
+        c = tk.Canvas(cadre_leg, width=P(250), height=P(24), bg=CARTE, highlightthickness=0)
+        c.pack()
+        f = (self.f_texte, 10)
+        y, s, x = P(12), P(14), P(2)
+        rect_arrondi(c, x, y - s / 2, x + s, y + s / 2, P(3), fill="#D8F3E7", outline="#3BAA7C", dash=(2, 2))
         c.create_text(x + s + P(5), y, text="Départ", anchor="w", font=f, fill=ENCRE_DOUCE)
-        x += P(66)
+        x += P(80)
         r = s * 0.6
-        c.create_polygon(x + r, y - r, x + 2 * r, y, x + r, y + r, x, y, fill=COULEUR_TRESOR,
-                         outline=TRESOR_BORD)
+        c.create_polygon(x + r, y - r, x + 2 * r, y, x + r, y + r, x, y, fill=COULEUR_TRESOR, outline=TRESOR_BORD)
         c.create_text(x + 2 * r + P(5), y, text="Trésor", anchor="w", font=f, fill=ENCRE_DOUCE)
-        x += P(66)
+        x += P(80)
         c.create_rectangle(x, y - s / 2, x + s, y + s / 2, fill=COULEUR_MUR, outline=MUR_BAS)
         c.create_text(x + s + P(5), y, text="Mur", anchor="w", font=f, fill=ENCRE_DOUCE)
-        # boussole
-        bx, by, br = P(272), y, P(19)
-        c.create_oval(bx - br, by - br, bx + br, by + br, fill="#F6F1E7", outline=BORD)
-        c.create_polygon(bx, by - br * 0.62, bx + br * 0.2, by, bx, by + br * 0.62, bx - br * 0.2, by,
-                         fill=ENCRE, outline="")
-        c.create_polygon(bx, by - br * 0.62, bx + br * 0.2, by, bx - br * 0.2, by, fill=ROUGE, outline="")
-        pf = (self.f_titre, 7)
-        c.create_text(bx, by - br * 0.82, text="N", font=pf, fill=ROUGE)
-        c.create_text(bx + br * 0.8, by, text="E", font=pf, fill=ENCRE)
-        c.create_text(bx, by + br * 0.82, text="S", font=pf, fill=ENCRE)
-        c.create_text(bx - br * 0.8, by, text="O", font=pf, fill=ENCRE)
-        return c
+        return cadre
 
     def _bandeau(self, parent):
         """Le bandeau de message (mission, lecture, erreur, victoire)."""
@@ -675,9 +685,9 @@ class Application(tk.Tk):
         self.titre_bandeau = tk.Label(textes, font=(self.f_titre, 13), anchor="w", justify="left")
         self.titre_bandeau.pack(fill="x")
         self.texte_bandeau = tk.Label(textes, textvariable=self.var_message, font=(self.f_texte, 11),
-                                      anchor="w", justify="left",
-                                      wraplength=self.marge + self.niveau.largeur * self.t - P(90))
+                                      anchor="w", justify="left", wraplength=P(380))
         self.texte_bandeau.pack(fill="x")
+        textes.bind("<Configure>", lambda e: self.texte_bandeau.configure(wraplength=max(P(200), e.width - 4)))
         self._cadres_bandeau = (self.bandeau, textes)
         return self.bandeau
 
@@ -739,6 +749,10 @@ class Application(tk.Tk):
 
     def _centrer(self):
         self.update_idletasks()
+        cible = (self._ecran[1] - 82) * self.e        # hauteur utile (sans barre des tâches ni titre)
+        while self.winfo_reqheight() > cible and int(self.texte_prog["height"]) > 6:
+            self.texte_prog.configure(height=int(self.texte_prog["height"]) - 1)
+            self.update_idletasks()
         w, h = self.winfo_reqwidth(), self.winfo_reqheight()
         sw, sh = self.winfo_screenwidth(), self.winfo_screenheight()
         x = max(0, (sw - w) // 2)
@@ -943,7 +957,7 @@ class Application(tk.Tk):
             if len(code) > 46:
                 code = code[:45] + "…"
             self._annoncer("lecture", f"Ligne {ev.ligne} :  {code}",
-                           "Regarde le robot… et la ligne surlignée en jaune dans ton programme.")
+                           "Regarde le robot… et la ligne surlignée en gris dans ton programme.")
         self._dessiner(bloque=ev.bloque)
 
     def _noter_position(self, etat):
@@ -964,9 +978,9 @@ class Application(tk.Tk):
         ox = oy = self.marge
         L, H = n.largeur * t, n.hauteur * t
         c.delete("decor")
-        rect_arrondi(c, ox + P(3), oy + P(6), ox + L + P(6), oy + H + P(9), P(16),
-                     fill="#E9E0CF", outline="", tags="decor")                     # ombre du plateau
-        rect_arrondi(c, ox - P(4), oy - P(4), ox + L + P(4), oy + H + P(4), P(16),
+        rect_arrondi(c, ox + P(2), oy + P(5), ox + L + P(5), oy + H + P(8), P(10),
+                     fill="#D9DEE8", outline="", tags="decor")                     # ombre du plateau
+        rect_arrondi(c, ox - P(3), oy - P(3), ox + L + P(3), oy + H + P(3), P(10),
                      fill=MUR_BAS, outline="", tags="decor")
         for y in range(n.hauteur):
             for x in range(n.largeur):
@@ -985,17 +999,18 @@ class Application(tk.Tk):
             x0, y0 = ox + x * t, oy + y * t
             c.create_rectangle(x0, y0, x0 + t, y0 + t, fill=COULEUR_MUR, outline="", tags="decor")
             if (x, y - 1) not in n.murs:
-                c.create_rectangle(x0, y0, x0 + t, y0 + t * 0.18, fill=MUR_HAUT, outline="", tags="decor")
+                c.create_rectangle(x0, y0, x0 + t, y0 + max(2, t * 0.16), fill=MUR_HAUT, outline="",
+                                   tags="decor")
             if (x, y + 1) not in n.murs and y + 1 < n.hauteur:
                 c.create_rectangle(x0, y0 + t * 0.86, x0 + t, y0 + t, fill=MUR_BAS, outline="",
                                    tags="decor")
         # coordonnées des colonnes (x) et des lignes (y)
         pc = (self.f_texte, 8)
         for x in range(n.largeur):
-            c.create_text(ox + x * t + t / 2, oy - P(12), text=str(x), font=pc, fill="#9C927F",
+            c.create_text(ox + x * t + t / 2, oy - P(11), text=str(x), font=pc, fill="#8A93A6",
                           tags="decor")
         for y in range(n.hauteur):
-            c.create_text(ox - P(12), oy + y * t + t / 2, text=str(y), font=pc, fill="#9C927F",
+            c.create_text(ox - P(11), oy + y * t + t / 2, text=str(y), font=pc, fill="#8A93A6",
                           tags="decor")
         # case de départ
         dx0, dy0 = n.depart
@@ -1058,24 +1073,19 @@ class Application(tk.Tk):
         c, t, P = self.canvas, self.t, self.px
         c.delete("dyn")
         # chemin parcouru
-        if len(self.trace) > 1:
-            points = []
-            for case in self.trace:
-                points += self._centre(*case)
-            c.create_line(points, fill=COULEUR_TRACE, width=t * 0.13, capstyle="round",
-                          joinstyle="round", tags="dyn")
-        for case in self.trace:
+        for case in self.trace:                  # de petits points sur les cases visitées
             px_, py_ = self._centre(*case)
-            r = t * 0.06
-            c.create_oval(px_ - r, py_ - r, px_ + r, py_ + r, fill=AVANCER, outline="", tags="dyn")
+            r = max(2, t * 0.07)
+            c.create_oval(px_ - r, py_ - r, px_ + r, py_ + r, fill=COULEUR_TRACE, outline="", tags="dyn")
         c.tag_raise("dyn")
         c.tag_raise("fete")
 
         if self._vis is None:                    # pas encore de robot : son fantôme
             gx, gy = self._centre(*self.niveau.depart)
             m = t * 0.31
-            rect_arrondi(c, gx - m, gy - m, gx + m, gy + m, m * 0.45, fill="#EFFBFA",
-                         outline=COULEUR_ROBOT, dash=(4, 3), width=P(2), tags="dyn")
+            m = t * 0.38
+            c.create_oval(gx - m, gy - m, gx + m, gy + m, fill="#EFFBFA",
+                          outline=COULEUR_ROBOT, dash=(4, 3), width=P(2), tags="dyn")
             c.create_text(gx, gy - t * 0.02, text="?", font=(self.f_titre, max(9, int(t / self.e * 0.3))),
                           fill=COULEUR_ROBOT, tags="dyn")
             return
@@ -1089,8 +1099,8 @@ class Application(tk.Tk):
         dessiner_robot(c, rx, ry, t, angle, "dyn", contour=ROUGE if bloque else ROBOT_BORD,
                        ep=P(3) if bloque else P(2), joie=self._joie)
         if self._joie:                           # le trésor est gagné : il brille au-dessus du robot
-            sx, sy = rx, ry - t * 0.62
-            r = t * 0.24
+            sx, sy = rx, ry - t * 0.6
+            r = t * 0.2
             c.create_oval(sx - r * 1.3, sy - r * 1.3, sx + r * 1.3, sy + r * 1.3, fill="#FFF1C4",
                           outline=JAUNE, width=P(2), tags="dyn")
             c.create_polygon(sx, sy - r, sx + r, sy, sx, sy + r, sx - r, sy, fill=COULEUR_TRESOR,
@@ -1101,13 +1111,16 @@ class Application(tk.Tk):
                 ix, iy = rx + math.cos(a) * t * 0.5, ry - math.sin(a) * t * 0.5
                 etoile(c, ix, iy, t * 0.2, t * 0.09, branches=7, fill="#FF6B4A", outline=ROUGE,
                        width=P(1), tags="dyn")
-            bw, bh = t * 1.5, t * 0.44
-            bx, by = rx, ry - t * 0.62
+            pb = (self.f_titre, 10)
+            bw = tkfont.Font(font=pb).measure("Bloqué !") + P(14)
+            bh = P(22)
+            bx = min(max(rx, bw / 2 + 2), int(c["width"]) - bw / 2 - 2)
+            by = ry - t * 0.5 - bh / 2 - P(4)
+            if by - bh / 2 < 0:
+                by = ry + t * 0.5 + bh / 2 + P(4)
             rect_arrondi(c, bx - bw / 2, by - bh / 2, bx + bw / 2, by + bh / 2, bh * 0.45, fill=ROUGE,
                          outline="", tags="dyn")
-            c.create_polygon(bx - t * 0.08, by + bh / 2 - 1, bx + t * 0.08, by + bh / 2 - 1, bx,
-                             by + bh / 2 + t * 0.1, fill=ROUGE, outline="", tags="dyn")
-            c.create_text(bx, by, text="Bloqué !", fill="white", font=(self.f_titre, 10), tags="dyn")
+            c.create_text(bx, by, text="Bloqué !", fill="white", font=pb, tags="dyn")
 
     # --- la fête à l'arrivée au trésor ---------------------------------
     def _feter(self):
@@ -1174,15 +1187,15 @@ class Application(tk.Tk):
         fenetre.configure(bg=NUIT)
         tete = tk.Frame(fenetre, bg=NUIT)
         tete.pack(fill="x")
-        tk.Label(tete, text="LE CODE DE LA CLASSE", bg=NUIT, fg=JAUNE,
+        tk.Label(tete, text="LE CODE DE LA CLASSE", bg=NUIT, fg=BLEU_GRIS,
                  font=(self.f_titre, 9)).pack(anchor="w", padx=P(18), pady=(P(10), 0))
         tk.Label(tete, text=nom, bg=NUIT, fg="white", font=(self.police_code.actual("family"), 16, "bold")
                  ).pack(anchor="w", padx=P(18), pady=(0, P(10)))
-        cadre = tk.Frame(fenetre, bg="#FFFDF8")
+        cadre = tk.Frame(fenetre, bg="#FFFFFF")
         cadre.pack(fill="both", expand=True)
         lignes_max = max(16, min(38, int(self.winfo_screenheight() / self.e / 24) - 8))
         texte = tk.Text(cadre, width=96, height=lignes_max, font=self.police_code, wrap="none",
-                        background="#FFFDF8", foreground=ENCRE, borderwidth=0, highlightthickness=0,
+                        background="#FFFFFF", foreground=ENCRE, borderwidth=0, highlightthickness=0,
                         padx=P(16), pady=P(10), spacing1=P(1), spacing3=P(1),
                         selectbackground="#CFE0FF", selectforeground=ENCRE)
         barre = ttk.Scrollbar(cadre, orient="vertical", command=texte.yview, style="Fin.Vertical.TScrollbar")
