@@ -1,9 +1,8 @@
-"""Exécute le programme de l'équipe en « espionnant » Python ligne par ligne
-(sys.settrace), pour pouvoir rejouer l'exécution au ralenti et l'expliquer.
+"""Exécute le programme écrit par les élèves en « espionnant » Python ligne par ligne
+(sys.settrace), pour pouvoir le rejouer au ralenti sur le plateau.
 
 Ce module ne dépend pas de Tkinter : il fabrique seulement la liste des événements."""
 
-import copy
 import os
 import sys
 
@@ -12,30 +11,26 @@ from monde import Monde
 from robot import Robot
 
 PROGRAMME = "<programme>"
-FICHIERS_SUIVIS = {"robot.py", "geometry.py", "monde.py"}
-ACTIONS = ("avancer", "tourner_sens_trigo", "tourner_sens_anti_trigo")
+LIMITE_LIGNES = 300       # au-delà, on arrête le programme (boucle infinie ?)
+
+
+class ProgrammeTropLong(Exception):
+    """Le programme exécute trop de lignes : il ne s'arrêtera sans doute jamais."""
 
 
 class Evenement:
-    """Une étape de l'exécution : « Python est à telle ligne de tel fichier »."""
+    """Une étape de la lecture : « le programme vient d'exécuter telle ligne »."""
 
-    def __init__(self, genre, fichier, chemin, fonction, qualname, ligne, premiere, etat,
-                 bloque=False, valeur=None, message=""):
-        self.genre = genre          # "appel", "ligne", "retour", "fin" ou "erreur"
-        self.fichier = fichier      # robot.py, geometry.py, monde.py ou <programme>
-        self.chemin = chemin        # chemin complet du fichier
-        self.fonction = fonction    # nom de la méthode (ex. avancer)
-        self.qualname = qualname    # nom avec la classe (ex. Robot.avancer)
-        self.ligne = ligne          # numéro de la ligne exécutée
-        self.premiere = premiere    # numéro de la première ligne de la méthode
-        self.etat = etat            # état du robot à ce moment (dictionnaire ou None)
-        self.bloque = bloque        # le robot a-t-il été bloqué ?
-        self.valeur = valeur        # valeur renvoyée (pour "retour")
-        self.message = message      # message d'erreur éventuel
+    def __init__(self, genre, ligne, etat, message=""):
+        self.genre = genre          # "ligne" ou "erreur"
+        self.ligne = ligne          # numéro de la ligne du programme
+        self.etat = etat            # état du robot APRÈS cette ligne (dictionnaire ou None)
+        self.bloque = False         # le robot a-t-il heurté un mur pendant cette ligne ?
+        self.message = message      # message d'erreur (pour "erreur")
 
 
 def etat_robot(objet):
-    """Photographie du robot : nom, x, y et orientation (None si pas encore créés)."""
+    """Photographie du robot : nom, x, y et orientation (None si pas encore créé)."""
     if not isinstance(objet, Robot):
         return None
     position = getattr(objet, "_position", None)
@@ -46,159 +41,115 @@ def etat_robot(objet):
             "valeur": getattr(orientation, "_valeur", None)}
 
 
-def _lire_etat(frame, ns):
-    if frame.f_code.co_name == "__init__":
-        soi = frame.f_locals.get("self")
-        if isinstance(soi, Robot):
-            return etat_robot(soi)
-    return etat_robot(ns.get("robot"))
+def message_erreur(erreur):
+    """Une phrase simple en français pour une erreur Python."""
+    if isinstance(erreur, ProgrammeTropLong):
+        return "Ton programme est trop long ou ne s'arrête jamais (boucle infinie ?)."
+    if isinstance(erreur, IndentationError):
+        return "Problème de décalage : vérifie les espaces au début de la ligne."
+    if isinstance(erreur, SyntaxError):
+        return "Faute d'écriture : vérifie les parenthèses, les « : » et les guillemets."
+    if isinstance(erreur, NameError):
+        return "Python ne connaît pas ce mot : vérifie l'orthographe (robot, Robot, monde...)."
+    if isinstance(erreur, AttributeError):
+        return "Le robot ne sait pas faire ça : vérifie le nom de la méthode (robot.avancer()...)."
+    if isinstance(erreur, TypeError):
+        return f"Il manque (ou il y a trop de) valeurs entre les parenthèses : {erreur}"
+    return f"{type(erreur).__name__} : {erreur}"
+
+
+def _ligne_erreur(erreur):
+    """Numéro de la dernière ligne du programme traversée par l'erreur (0 si inconnu)."""
+    ligne = 0
+    trace = erreur.__traceback__
+    while trace is not None:
+        if trace.tb_frame.f_code.co_filename == PROGRAMME:
+            ligne = trace.tb_lineno
+        trace = trace.tb_next
+    return ligne
 
 
 def executer_trace(code, ns):
-    """Exécute code dans l'espace de noms ns et renvoie la liste des événements."""
+    """Exécute code dans l'espace de noms ns et renvoie la liste des événements
+    (un par ligne exécutée du programme)."""
     evenements = []
 
-    def nom_qualifie(frame):
-        nom = frame.f_code.co_name
-        soi = frame.f_locals.get("self")
-        return f"{type(soi).__name__}.{nom}" if soi is not None else nom
+    def noter_etat():
+        """L'état du robot est celui obtenu APRÈS la dernière ligne exécutée."""
+        if evenements and evenements[-1].genre == "ligne":
+            evenements[-1].etat = etat_robot(ns.get("robot"))
 
-    def trace(frame, event, arg):
+    def trace_programme(frame, event, arg):
+        if event == "line":
+            noter_etat()
+            if len(evenements) >= LIMITE_LIGNES:
+                raise ProgrammeTropLong()
+            evenements.append(Evenement("ligne", frame.f_lineno, etat_robot(ns.get("robot"))))
+        return trace_programme
+
+    def trace_avancer(frame, event, arg):
+        if event == "return" and arg is False and evenements:
+            evenements[-1].bloque = True      # avancer() a renvoyé False : mur !
+        return trace_avancer
+
+    def trace(frame, event, arg):             # appelée à chaque nouvelle fonction
         chemin = frame.f_code.co_filename
-        fichier = os.path.basename(chemin)
-        if fichier != PROGRAMME and fichier not in FICHIERS_SUIVIS:
-            return None
-        nom = frame.f_code.co_name
-        premiere = frame.f_code.co_firstlineno
-        if event == "call":
-            if fichier != PROGRAMME:
-                evenements.append(Evenement("appel", fichier, chemin, nom, nom_qualifie(frame),
-                                            premiere, premiere, _lire_etat(frame, ns)))
-        elif event == "line":
-            evenements.append(Evenement("ligne", fichier, chemin, nom, nom_qualifie(frame),
-                                        frame.f_lineno, premiere, _lire_etat(frame, ns)))
-        elif event == "return":
-            if fichier != PROGRAMME:
-                evenements.append(Evenement("retour", fichier, chemin, nom, nom_qualifie(frame),
-                                            frame.f_lineno, premiere, _lire_etat(frame, ns),
-                                            bloque=(nom == "avancer" and arg is False),
-                                            valeur=arg))
-        return trace
+        if chemin == PROGRAMME:
+            return trace_programme
+        if os.path.basename(chemin) == "robot.py" and frame.f_code.co_name == "avancer":
+            return trace_avancer
+        return None                           # le reste (Position, Monde...) ne nous intéresse pas
 
     ancienne = sys.gettrace()
     sys.settrace(trace)
     try:
         exec(code, ns)
+        noter_etat()
     except Exception as erreur:  # une erreur du programme ne doit pas faire planter l'appli
-        evenements.append(Evenement("erreur", PROGRAMME, PROGRAMME, "", "", 0, 0, None,
-                                    message=f"{type(erreur).__name__} : {erreur}"))
+        noter_etat()
+        evenements.append(Evenement("erreur", _ligne_erreur(erreur), etat_robot(ns.get("robot")),
+                                    message_erreur(erreur)))
     finally:
         sys.settrace(ancienne)
     return evenements
 
 
-def compter_actions(evenements):
-    """Nombre d'actions (avancer / tourner) effectuées dans ces événements."""
-    return sum(1 for e in evenements
-               if e.genre == "appel" and e.fichier == "robot.py" and e.fonction in ACTIONS)
-
-
-MODES_DETAIL = ("complet", "premiere", "programme")
-
-
-def filtrer(evenements, mode, deja_vus):
-    """Choisit ce qu'on va rejouer à l'écran.
-
-    mode = "complet"   : toutes les étapes, y compris à l'intérieur des méthodes ;
-    mode = "premiere"  : le détail d'une méthode n'est montré que la 1re fois qu'elle est appelée
-                         (les fois suivantes, on passe directement à son résultat) ;
-    mode = "programme" : seulement les lignes du programme principal.
-
-    deja_vus est un ensemble qui mémorise les méthodes déjà montrées en détail.
-    Dans les modes abrégés, l'état affiché est celui obtenu APRÈS la ligne."""
-    if mode == "complet":
-        return list(evenements)
-    indices = [i for i, e in enumerate(evenements) if e.fichier == PROGRAMME and e.genre == "ligne"]
-    if not indices:
-        return list(evenements)
-    resultat = []
-    for k, i in enumerate(indices):
-        fin = indices[k + 1] if k + 1 < len(indices) else len(evenements)
-        segment = evenements[i:fin]
-        corps = [e for e in segment if e.genre != "fin"]
-        fins = [e for e in segment if e.genre == "fin"]
-        signature = next((e.qualname for e in corps if e.genre == "appel"), None)
-        if mode == "programme" or (signature is not None and signature in deja_vus):
-            ev = copy.copy(corps[0])
-            ev.etat = corps[-1].etat
-            ev.bloque = any(e.bloque for e in corps)
-            resultat.append(ev)
-        else:
-            if signature is not None:
-                deja_vus.add(signature)
-            resultat += corps
-        resultat += fins
-    return resultat
-
-
-def traduire(commande):
-    """Une commande (action, n) devient une ou deux lignes de Python."""
-    action, n = commande
-    if n <= 1:
-        return [f"robot.{action}()"]
-    return [f"for _ in range({n}):", f"    robot.{action}()"]
-
-
 class Session:
-    """Un monde + un robot + le programme déjà exécuté."""
+    """Un monde + un robot (créé par le programme de l'élève)."""
 
     def __init__(self, niveau):
         self.niveau = niveau
-        self.reinitialiser("Équipe")
+        self.reinitialiser()
 
-    def reinitialiser(self, nom_equipe):
-        """Remet le monde et le robot à zéro (le robot sera recréé par la 1re ligne)."""
+    def reinitialiser(self):
+        """Remet le monde à zéro (le robot sera recréé par la 1re ligne du programme)."""
         niveau = self.niveau
         self.monde = Monde(niveau.largeur, niveau.hauteur, niveau.murs, niveau.tresor)
         self.ns = {"monde": self.monde, "Robot": Robot,
                    "Position": Position, "Orientation": Orientation}
-        self.nb_executees = 0
-        self.nom = ""
-        self.entete = []
-        self.changer_nom(nom_equipe)
 
-    def changer_nom(self, nom_equipe):
-        """Le nom ne peut changer que tant que rien n'a été exécuté."""
-        if self.nb_executees > 0 and self.entete:
-            return
-        nom = "".join(c for c in nom_equipe if c not in '"\\\n')[:20].strip() or "Équipe"
+    def programme_depart(self):
+        """Le texte que l'élève voit au début, et qu'il complète."""
         x, y = self.niveau.depart
-        self.nom = nom
-        self.entete = [
+        return "\n".join([
             "# Le monde (la grille) existe déjà : c'est la variable « monde »",
-            f'robot = Robot(monde, "{nom}", Position({x}, {y}), Orientation({self.niveau.orientation}))',
-        ]
+            f'robot = Robot(monde, "Équipe 1", Position({x}, {y}), Orientation({self.niveau.orientation}))',
+            "",
+            "# À toi d'écrire la suite ! Les commandes du robot :",
+            "#   robot.avancer()",
+            "#   robot.tourner_sens_trigo()         (quart de tour à gauche)",
+            "#   robot.tourner_sens_anti_trigo()    (quart de tour à droite)",
+            "",
+            ""])
 
-    def lignes(self, commandes):
-        """Toutes les lignes du programme : en-tête + une ou deux lignes par commande."""
-        resultat = list(self.entete)
-        for commande in commandes:
-            resultat += traduire(commande)
-        return resultat
-
-    def executer(self, commandes):
-        """Exécute les lignes pas encore exécutées et renvoie les événements."""
-        lignes = self.lignes(commandes)
-        nouvelles = lignes[self.nb_executees:]
-        if not nouvelles:
-            return []
-        source = "\n" * self.nb_executees + "\n".join(nouvelles)
-        code = compile(source, PROGRAMME, "exec")
-        evenements = executer_trace(code, self.ns)
-        evenements.append(Evenement("fin", PROGRAMME, PROGRAMME, "", "", len(lignes), 0,
-                                    etat_robot(self.ns.get("robot"))))
-        self.nb_executees = len(lignes)
-        return evenements
+    def executer(self, texte):
+        """Exécute le texte écrit par l'élève (depuis un monde remis à zéro)
+        et renvoie les événements."""
+        try:
+            code = compile(texte, PROGRAMME, "exec")
+        except (SyntaxError, ValueError) as erreur:
+            return [Evenement("erreur", getattr(erreur, "lineno", 0) or 0, None, message_erreur(erreur))]
+        return executer_trace(code, self.ns)
 
     def est_au_tresor(self):
         etat = etat_robot(self.ns.get("robot"))
